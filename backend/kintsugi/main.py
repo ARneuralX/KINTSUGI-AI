@@ -72,6 +72,7 @@ def public_config() -> dict[str, object]:
         "llm": {
             "configured": settings.llm_configured,
             "provider": settings.llm_provider,
+            "label": settings.llm_label,
             "model": settings.llm_model,
         },
     }

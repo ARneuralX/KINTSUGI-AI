@@ -30,7 +30,7 @@ def load_env_file(path: Path | None = None) -> None:
 
 def _llm_provider() -> str | None:
     selected = os.getenv("LLM_PROVIDER", "").strip().lower()
-    if selected in {"anthropic", "openai_compat"}:
+    if selected in {"gemini", "openai", "anthropic", "openai_compat"}:
         return selected
     if os.getenv("ANTHROPIC_API_KEY"):
         return "anthropic"
@@ -43,7 +43,23 @@ def _llm_model() -> str | None:
     configured = os.getenv("LLM_MODEL")
     if configured:
         return configured
-    return "claude-haiku-5-5" if _llm_provider() == "anthropic" else None
+    provider = _llm_provider()
+    if provider == "anthropic":
+        return "claude-haiku-5-5"
+    if provider == "gemini":
+        return "gemini-3.8-flash"
+    return None
+
+
+def _llm_base_url() -> str | None:
+    configured = os.getenv("LLM_BASE_URL")
+    if configured:
+        return configured
+    return (
+        "https://generativelanguage.googleapis.com/v1beta/openai"
+        if _llm_provider() == "gemini"
+        else None
+    )
 
 
 def _env_bool(name: str, default: bool = True) -> bool:
@@ -59,11 +75,11 @@ class Settings(BaseModel):
     )
     api_key: str | None = Field(default_factory=lambda: os.getenv("KINTSUGI_API_KEY"))
     anthropic_api_key: str | None = Field(default_factory=lambda: os.getenv("ANTHROPIC_API_KEY"))
-    llm_provider: Literal["anthropic", "openai_compat"] | None = Field(
+    llm_provider: Literal["gemini", "openai", "anthropic", "openai_compat"] | None = Field(
         default_factory=lambda: _llm_provider()  # type: ignore[arg-type]
     )
     llm_api_key: str | None = Field(default_factory=lambda: os.getenv("LLM_API_KEY"))
-    llm_base_url: str | None = Field(default_factory=lambda: os.getenv("LLM_BASE_URL"))
+    llm_base_url: str | None = Field(default_factory=_llm_base_url)
     llm_model: str | None = Field(default_factory=_llm_model)
     llm_timeout: float = Field(default_factory=lambda: float(os.getenv("LLM_TIMEOUT", "30")))
     llm_max_calls_per_run: int = Field(
@@ -99,9 +115,18 @@ class Settings(BaseModel):
     def llm_configured(self) -> bool:
         if self.llm_provider == "anthropic":
             return bool(self.anthropic_api_key and self.llm_model)
-        if self.llm_provider == "openai_compat":
+        if self.llm_provider in {"gemini", "openai", "openai_compat"}:
             return bool(self.llm_api_key and self.llm_base_url and self.llm_model)
         return False
+
+    @property
+    def llm_label(self) -> str | None:
+        return {
+            "gemini": "Gemini",
+            "openai": "OpenAI",
+            "anthropic": "Anthropic",
+            "openai_compat": "Custom",
+        }.get(self.llm_provider or "")
 
 
 @lru_cache

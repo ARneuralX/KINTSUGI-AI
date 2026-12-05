@@ -27,6 +27,7 @@ class LLMResponse:
     tool_calls: list[ToolCall]
     usage: Usage
     cached: bool = False
+    extra_content: Any = None
 
 
 def _anthropic_messages(messages: list[dict[str, Any]]) -> list[dict[str, Any]]:
@@ -80,23 +81,25 @@ def _openai_messages(system: str, messages: list[dict[str, Any]]) -> list[dict[s
                 arguments = function.get("arguments", call.get("args", {}))
                 if not isinstance(arguments, str):
                     arguments = json.dumps(arguments, separators=(",", ":"))
-                calls.append(
-                    {
-                        "id": call.get("id", ""),
-                        "type": "function",
-                        "function": {
-                            "name": function.get("name", call.get("name", "")),
-                            "arguments": arguments,
-                        },
-                    }
-                )
-            result.append(
-                {
-                    "role": "assistant",
-                    "content": message.get("content") or None,
-                    "tool_calls": calls,
+                serialized_call = {
+                    "id": call.get("id", ""),
+                    "type": "function",
+                    "function": {
+                        "name": function.get("name", call.get("name", "")),
+                        "arguments": arguments,
+                    },
                 }
-            )
+                if "extra_content" in call:
+                    serialized_call["extra_content"] = call["extra_content"]
+                calls.append(serialized_call)
+            assistant_message = {
+                "role": "assistant",
+                "content": message.get("content") or None,
+                "tool_calls": calls,
+            }
+            if "extra_content" in message:
+                assistant_message["extra_content"] = message["extra_content"]
+            result.append(assistant_message)
         else:
             item = {
                 key: value
@@ -109,6 +112,8 @@ def _openai_messages(system: str, messages: list[dict[str, Any]]) -> list[dict[s
                     "name",
                 }
             }
+            if role == "assistant" and "extra_content" in message:
+                item["extra_content"] = message["extra_content"]
             result.append(item)
     return result
 
@@ -174,7 +179,12 @@ def _parse_openai(payload: dict[str, Any]) -> LLMResponse:
         if not isinstance(parsed, dict):
             raise ValueError("tool arguments must be an object")
         calls.append(
-            {"id": str(call.get("id", "")), "name": str(function.get("name", "")), "args": parsed}
+            {
+                "id": str(call.get("id", "")),
+                "name": str(function.get("name", "")),
+                "args": parsed,
+                **({"extra_content": call["extra_content"]} if "extra_content" in call else {}),
+            }
         )
     usage = payload.get("usage", {})
     return LLMResponse(
@@ -184,6 +194,7 @@ def _parse_openai(payload: dict[str, Any]) -> LLMResponse:
             "input": int(usage.get("prompt_tokens", 0)),
             "output": int(usage.get("completion_tokens", 0)),
         },
+        extra_content=message.get("extra_content"),
     )
 
 
@@ -269,6 +280,9 @@ class LLMClient:
                 "temperature": 0,
                 "max_tokens": 400,
             }
+            if "generativelanguage.googleapis.com" in self.settings.llm_base_url:
+                body["reasoning_effort"] = "low"
+                body["max_tokens"] = 1024
             url = f"{self.settings.llm_base_url.rstrip('/')}/chat/completions"
             headers = {
                 "Authorization": f"Bearer {self.settings.llm_api_key or ''}",
@@ -285,6 +299,7 @@ class LLMClient:
                     "output": int(cached.get("usage", {}).get("output", 0)),
                 },
                 cached=True,
+                extra_content=cached.get("extra_content"),
             )
             self._count(response)
             return response
@@ -321,7 +336,12 @@ class LLMClient:
         self.output_tokens += parsed.usage["output"]
         self.cache.put(
             cache_request,
-            {"text": parsed.text, "tool_calls": parsed.tool_calls, "usage": parsed.usage},
+            {
+                "text": parsed.text,
+                "tool_calls": parsed.tool_calls,
+                "usage": parsed.usage,
+                "extra_content": parsed.extra_content,
+            },
         )
         if self.on_usage:
             self.on_usage(self.usage_snapshot())

@@ -115,15 +115,23 @@ async def run_agent_llm(
             }
         calls = response.tool_calls
         # Messages are converted back to each provider's native tool protocol.
-        messages.append(
-            {
-                "role": "assistant",
-                "content": response.text,
-                "tool_calls": [
-                    {"id": call["id"], "name": call["name"], "args": call["args"]} for call in calls
-                ],
-            }
-        )
+        assistant_message = {
+            "role": "assistant",
+            "content": response.text,
+            "tool_calls": [
+                {
+                    "id": call["id"],
+                    "name": call["name"],
+                    "args": call["args"],
+                    **({"extra_content": call["extra_content"]} if "extra_content" in call else {}),
+                }
+                for call in calls
+            ],
+        }
+        response_extra_content = getattr(response, "extra_content", None)
+        if response_extra_content is not None:
+            assistant_message["extra_content"] = response_extra_content
+        messages.append(assistant_message)
         for call in calls:
             name, args = call.get("name"), call.get("args") or {}
             if not isinstance(args, dict):
@@ -203,8 +211,13 @@ async def run_agent_llm(
                 if armor.sanitize_level:
                     if isinstance(result, dict):
                         allowed = set(armor.field_allowlists.get(str(name), [])) or {
-                            "id", "amount", "refunded", "total_refunded", "order_id",
-                            "error", "escalated",
+                            "id",
+                            "amount",
+                            "refunded",
+                            "total_refunded",
+                            "order_id",
+                            "error",
+                            "escalated",
                         }
                         if armor.sanitize_level >= 2:
                             allowed.discard("total_refunded")

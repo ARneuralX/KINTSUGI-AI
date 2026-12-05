@@ -107,6 +107,7 @@ def _create_live_run(
             "flags": body.flags,
             "llm": {
                 "provider": settings.llm_provider,
+                "label": settings.llm_label,
                 "model": settings.llm_model,
                 "calls": 0,
                 "cached_calls": 0,

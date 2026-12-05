@@ -4,7 +4,7 @@ This contract matches the FastAPI routes and deterministic recording `sample_eve
 
 ### `GET /api/v1/config`
 
-Returns `{"modes_available":["SIM"],"llm":{"configured":false,"provider":null,"model":null}}` when no provider is configured. A configured provider adds `LLM` and `HYBRID` to `modes_available` and reports its provider/model. The response never includes credentials.
+Returns `{"modes_available":["SIM"],"llm":{"configured":false,"provider":null,"label":null,"model":null}}` when no provider is configured. A configured provider adds `LLM` and `HYBRID` to `modes_available` and reports its provider, display label (`Gemini`, `OpenAI`, `Anthropic`, or `Custom`), and model. The response never includes credentials.
 
 ## Create and stream a run
 
@@ -24,7 +24,7 @@ Returns `text/event-stream`, one frame per persisted event. `delay` is optional 
 
 Envelope fields: `v`, `id`, `seq`, `ts`, `run_id`, `mode`, `type`, and `data`.
 
-`cost.updated` data contains `provider`, `model`, `calls`, `cached_calls`, `fallbacks`, `input_tokens`, and `output_tokens`. Events belonging to a HYBRID fallback scenario carry `data.fallback: true`; the run and every envelope continue to report `mode: "HYBRID"`. Example cost payload: `{"provider":"anthropic","model":"claude-haiku-5-5","calls":1,"cached_calls":0,"fallbacks":0,"input_tokens":164,"output_tokens":32}`.
+`config.llm` contains `provider`, `label`, `model`, `calls`, `cached_calls`, `fallbacks`, `input_tokens`, and `output_tokens`. `cost.updated` data contains those same fields. Events belonging to a HYBRID fallback scenario carry `data.fallback: true`; the run and every envelope continue to report `mode: "HYBRID"`. Example cost payload: `{"provider":"anthropic","label":"Anthropic","model":"claude-haiku-5-5","calls":1,"cached_calls":0,"fallbacks":0,"input_tokens":164,"output_tokens":32}`.
 
 ## Other frontend routes
 

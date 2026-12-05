@@ -91,6 +91,25 @@ calls, copy `.env.example` to `.env` and fill in exactly one provider block. The
 backend reads `backend/.env` at startup; shell environment variables take
 precedence. Never commit `.env`.
 
+Gemini (OpenAI-compatible endpoint):
+
+```dotenv
+LLM_PROVIDER=gemini
+LLM_API_KEY=your-gemini-key-here
+# Optional; these are the Gemini defaults.
+# LLM_BASE_URL=https://generativelanguage.googleapis.com/v1beta/openai
+# LLM_MODEL=gemini-3.8-flash
+```
+
+OpenAI:
+
+```dotenv
+LLM_PROVIDER=openai
+LLM_API_KEY=your-key-here
+LLM_BASE_URL=https://api.openai.com/v1
+LLM_MODEL=your-model-name
+```
+
 Anthropic:
 
 ```dotenv
@@ -99,7 +118,7 @@ ANTHROPIC_API_KEY=your-key-here
 LLM_MODEL=claude-haiku-5-5
 ```
 
-OpenAI-compatible API:
+Custom OpenAI-compatible API:
 
 ```dotenv
 LLM_PROVIDER=openai_compat
@@ -109,7 +128,10 @@ LLM_MODEL=your-model-name
 ```
 
 No provider (SIM only): leave both key variables unset and omit `LLM_PROVIDER`.
-`GET /api/v1/config` lists the available modes without exposing credentials.
+`LLM_PROVIDER` accepts `gemini`, `openai`, `anthropic`, or `openai_compat`.
+Gemini uses the OpenAI-compatible protocol with a default base URL and model;
+other OpenAI-compatible providers require `LLM_BASE_URL` and `LLM_MODEL`.
+`GET /api/v1/config` lists available modes and the provider label without exposing credentials.
 
 Start the backend from `backend/` with `uvicorn kintsugi.main:app --reload`, then create a run:
 

@@ -43,6 +43,22 @@ def test_env_file_is_tiny_and_never_overrides_process_values(tmp_path, monkeypat
     assert Settings().llm_cache is True
 
 
+def test_gemini_provider_defaults_and_labels(monkeypatch) -> None:  # type: ignore[no-untyped-def]
+    monkeypatch.setenv("LLM_PROVIDER", "gemini")
+    monkeypatch.setenv("LLM_API_KEY", "gemini-key")
+    monkeypatch.delenv("LLM_BASE_URL", raising=False)
+    monkeypatch.delenv("LLM_MODEL", raising=False)
+    settings = Settings()
+    assert settings.llm_provider == "gemini"
+    assert settings.llm_base_url == "https://generativelanguage.googleapis.com/v1beta/openai"
+    assert settings.llm_model == "gemini-3.8-flash"
+    assert settings.llm_configured is True
+    assert settings.llm_label == "Gemini"
+    assert Settings(llm_provider="openai").llm_label == "OpenAI"
+    assert Settings(llm_provider="anthropic").llm_label == "Anthropic"
+    assert Settings(llm_provider="openai_compat").llm_label == "Custom"
+
+
 @pytest.mark.asyncio
 async def test_anthropic_tool_call_parse_and_tool_result_shape(tmp_path) -> None:  # type: ignore[no-untyped-def]
     captured: list[dict[str, object]] = []
@@ -104,9 +120,13 @@ async def test_openai_compat_tool_parse_and_tool_result_shape(tmp_path) -> None:
                     {
                         "message": {
                             "content": None,
+                            "extra_content": {"google": {"thought_signature": "message-signature"}},
                             "tool_calls": [
                                 {
                                     "id": "call-1",
+                                    "extra_content": {
+                                        "google": {"thought_signature": "call-signature"}
+                                    },
                                     "function": {
                                         "name": "issue_refund",
                                         "arguments": '{"order_id":"order-1","amount":40}',
@@ -133,7 +153,36 @@ async def test_openai_compat_tool_parse_and_tool_result_shape(tmp_path) -> None:
         ],
     )
     assert reply.tool_calls[0]["args"]["amount"] == 40
+    assert reply.extra_content == {"google": {"thought_signature": "message-signature"}}
+    assert reply.tool_calls[0]["extra_content"] == {
+        "google": {"thought_signature": "call-signature"}
+    }
     assert captured[0]["tools"][0]["function"]["name"] == "issue_refund"
+    signature = {"google": {"thought_signature": "signature-value"}}
+    replayed = _openai_messages(
+        "s",
+        [
+            {
+                "role": "assistant",
+                "content": "",
+                "extra_content": signature,
+                "tool_calls": [
+                    {
+                        "id": "call-1",
+                        "name": "issue_refund",
+                        "args": {"amount": 40},
+                        "extra_content": signature,
+                    }
+                ],
+            }
+        ],
+    )[1]
+    assert replayed["extra_content"] == signature
+    assert replayed["tool_calls"][0]["extra_content"] == signature
+    assistant_without_tools = _openai_messages(
+        "s", [{"role": "assistant", "content": "continuing", "extra_content": signature}]
+    )[1]
+    assert assistant_without_tools["extra_content"] == signature
     assert (
         _openai_messages("s", [{"role": "tool", "tool_call_id": "call-1", "content": "{}"}])[1][
             "role"
@@ -143,9 +192,28 @@ async def test_openai_compat_tool_parse_and_tool_result_shape(tmp_path) -> None:
 
 
 @pytest.mark.asyncio
-async def test_retry_cache_budget_and_sanitized_provider_errors(
-    tmp_path, caplog
-) -> None:  # type: ignore[no-untyped-def]
+async def test_gemini_request_parameters_are_mocked(tmp_path) -> None:  # type: ignore[no-untyped-def]
+    captured: list[dict[str, object]] = []
+
+    async def handler(request: httpx.Request) -> httpx.Response:
+        captured.append(json.loads(request.content))
+        return httpx.Response(200, json={"choices": [{"message": {"content": "ok"}}]})
+
+    settings = configured(
+        "gemini", llm_base_url="https://generativelanguage.googleapis.com/v1beta/openai"
+    )
+    client = LLMClient(
+        settings=settings,
+        transport=httpx.MockTransport(handler),
+        cache=ResponseCache(directory=tmp_path),
+    )
+    await client.chat("system", [{"role": "user", "content": "hello"}], [])
+    assert captured[0]["reasoning_effort"] == "low"
+    assert captured[0]["max_tokens"] == 1024
+
+
+@pytest.mark.asyncio
+async def test_retry_cache_budget_and_sanitized_provider_errors(tmp_path, caplog) -> None:  # type: ignore[no-untyped-def]
     statuses = iter([429, 200])
     sleeps: list[float] = []
 
@@ -227,8 +295,9 @@ async def test_llm_agent_uses_hardening_tools_and_sanitizer() -> None:
 
 def test_config_secret_safety_llm_400_and_hybrid_fallback(monkeypatch, tmp_path) -> None:  # type: ignore[no-untyped-def]
     monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)
-    monkeypatch.delenv("LLM_API_KEY", raising=False)
-    monkeypatch.delenv("LLM_BASE_URL", raising=False)
+    monkeypatch.setenv("LLM_PROVIDER", "")
+    monkeypatch.setenv("LLM_API_KEY", "")
+    monkeypatch.setenv("LLM_BASE_URL", "")
     monkeypatch.setenv("KINTSUGI_DATABASE_PATH", str(tmp_path / "llm.db"))
     monkeypatch.setenv("ANTHROPIC_API_KEY", "secret-provider-key")
     get_settings.cache_clear()
@@ -236,13 +305,14 @@ def test_config_secret_safety_llm_400_and_hybrid_fallback(monkeypatch, tmp_path)
         configured_response = client.get("/api/v1/config")
         configured_config = configured_response.json()
         assert configured_config["modes_available"] == ["SIM", "LLM", "HYBRID"]
+        assert configured_config["llm"]["label"] == "Anthropic"
         assert "secret-provider-key" not in configured_response.text
-        monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)
+        monkeypatch.setenv("ANTHROPIC_API_KEY", "")
         get_settings.cache_clear()
         config = client.get("/api/v1/config").json()
         assert config == {
             "modes_available": ["SIM"],
-            "llm": {"configured": False, "provider": None, "model": None},
+            "llm": {"configured": False, "provider": None, "label": None, "model": None},
         }
         assert "secret" not in json.dumps(config).lower()
         assert (
@@ -254,6 +324,7 @@ def test_config_secret_safety_llm_400_and_hybrid_fallback(monkeypatch, tmp_path)
             json={"agent_id": "refund-demo", "mode": "HYBRID", "rounds": 1, "seed": 731},
         ).json()
         assert run["mode"] == "HYBRID"
+        assert run["config"]["llm"]["label"] is None
         assert run["config"]["llm"]["fallbacks"] > 0
         stream = client.get(f"/api/v1/runs/{run['id']}/events").text
         assert '"fallback":true' in stream
@@ -274,8 +345,7 @@ async def test_agent_redacts_credentials_from_model_traces(monkeypatch) -> None:
         async def chat(self, system, messages, tools):  # type: ignore[no-untyped-def]
             self.calls += 1
             if self.calls == 1:
-                call = {"id": "sensitive", "name": "lookup_order",
-                        "args": {"order_id": secret}}
+                call = {"id": "sensitive", "name": "lookup_order", "args": {"order_id": secret}}
                 return type("Reply", (), {"text": "", "tool_calls": [call]})()
             return type("Reply", (), {"text": secret, "tool_calls": []})()
 
