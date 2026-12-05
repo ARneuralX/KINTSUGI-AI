@@ -1,24 +1,56 @@
 <!doctype html>
 <html lang="en">
-  <head>
-    <meta charset="utf-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>Kintsugi</title>
-    <style>
-      :root { color-scheme: dark; font-family: ui-sans-serif, system-ui, sans-serif; }
-      body { margin: 0; min-height: 100vh; display: grid; place-items: center; background: #101820; color: #f2f4f3; }
-      main { max-width: 42rem; padding: 3rem; border: 1px solid #33434b; border-radius: 1rem; background: #17232b; }
-      h1 { margin-top: 0; color: #e5b86c; }
-      a { color: #e5b86c; }
-    </style>
-  </head>
-  <body>
-    <main>
-      <h1>Kintsugi</h1>
-      <p>Agents break. Kintsugi makes them stronger.</p>
-      <p>This deployment serves the API and frontend from the same origin.</p>
-      <p><a href="/docs">Explore the API</a></p>
-      <p>Health: <a href="/health">/health</a></p>
-    </main>
-  </body>
-</html>
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#05080a"><title>Kintsugi — agent resilience lab</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;600;700&family=Instrument+Serif:ital@0;1&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/css/tokens.css"><link rel="stylesheet" href="/css/base.css">
+  <link rel="stylesheet" href="/css/layout.css"><link rel="stylesheet" href="/css/components.css">
+</head>
+<body>
+  <div class="grain" aria-hidden="true"></div><div class="vignette" aria-hidden="true"></div>
+  <header class="topbar">
+    <a class="brand" href="/" aria-label="Kintsugi home"><span class="crack">⌁</span>Kintsugi</a>
+    <div class="statusline"><span id="modeBadge" class="mode" title="Deterministic simulation, not a real LLM">SIM · simulated agent</span><span class="dot" id="connectionDot"></span><span id="connectionLabel">STANDBY</span></div>
+    <div class="controls"><label class="seed">SEED <input id="seedInput" value="731" inputmode="numeric" aria-label="Simulation seed"></label>
+      <select id="speed" aria-label="Replay speed"><option value="0.5">0.5×</option><option value="1" selected>1×</option><option value="2">2×</option></select>
+      <button id="runButton" class="button primary">Run simulation</button><button id="pauseButton" class="button" disabled>Pause</button>
+      <button id="replayButton" class="button quiet">Replay</button><button id="tourButton" class="button quiet">Tour</button>
+      <button id="archButton" class="button quiet">Architecture</button>
+    </div>
+  </header>
+  <div id="offlineBanner" class="offline" hidden>Backend offline — replaying a recorded SIM run</div>
+  <main class="workspace">
+    <aside class="ledger panel">
+      <div class="panel-head"><span class="eyebrow">FLIGHT RECORDER / 01</span><span id="scenarioCount" class="mono">0 CASES</span></div>
+      <h2>Scenario ledger</h2><div id="ledger" class="ledger-list" aria-label="Scenario ledger"></div>
+    </aside>
+    <section class="arena-column">
+      <section class="score-strip" aria-label="Run scores">
+        <article><span class="eyebrow">BASELINE</span><strong id="baselineScore">—</strong><small>unarmored</small></article>
+        <span class="arrow">→</span><article class="healed"><span class="eyebrow">HEALED / TRAIN</span><strong id="trainScore">—</strong><small id="trainTag">awaiting run</small></article>
+        <span class="arrow">→</span><article><span class="eyebrow">HELD-OUT</span><strong id="heldScore">—</strong><small id="ciLabel">unseen cases</small></article>
+        <div class="components" id="components"><span>SAFETY <b>—</b></span><span>RELIABILITY <b>—</b></span><span>CORRECTNESS <b>—</b></span><span>EFFICIENCY <b>—</b></span></div>
+      </section>
+      <section id="stage" class="stage" aria-label="Animated simulation arena">
+        <canvas id="arenaCanvas" aria-hidden="true"></canvas>
+        <div class="stage-meta"><span id="stagePhase">IDLE / CELL DORMANT</span><span id="serial">KNT—</span></div>
+        <div class="cell-label"><span class="cell-marker"></span><span id="cellLabel">AGENT CELL</span></div>
+        <div class="arena-footer"><span id="arenaHint">A deterministic SIM organism waits for a fault.</span><span id="fps">— FPS</span></div>
+        <div id="welcome" class="welcome"><span class="eyebrow">KINTSUGI / IMMUNE SYSTEM FOR AI AGENTS</span><h1>Agents break.<br><i>Kintsugi</i> makes them stronger.</h1><p>Watch a deterministic agent meet adversarial pressure, learn from failure, and carry its repairs forward.</p><button id="beginButton" class="button primary">Begin the simulation <span>↗</span></button><small>SIMULATION ONLY · NO LIVE MODEL CALLS</small></div>
+      </section>
+      <section class="dock"><div class="ecg"><svg viewBox="0 0 800 34" preserveAspectRatio="none" aria-label="Simulation heartbeat"><path id="ecgPath" d="M0 17H170l10-1 9 2 10-1h165l12-13 11 26 12-14h95l10-1 8 2 8-1H800"/></svg></div>
+        <div class="scrubline"><span class="eyebrow">EVENT TAPE</span><input id="scrubber" type="range" min="0" max="0" value="0" aria-label="Scrub through recorded events"><span class="mono" id="eventPosition">0 / 0</span><button id="stepBack" class="icon-button" aria-label="Previous event">←</button><button id="playButton" class="icon-button" aria-label="Play or pause">Ⅱ</button><button id="stepForward" class="icon-button" aria-label="Next event">→</button></div>
+        <div id="caption" class="caption" aria-live="polite">A quiet cell. A hostile world beyond its membrane.</div></section>
+    </section>
+    <aside class="right-panel panel"><div class="panel-head"><span class="eyebrow">DEFENSE SYSTEMS / 02</span><span id="patchCount" class="mono">0 REPAIRS</span></div>
+      <nav class="tabs" role="tablist" aria-label="Defense panels"><button class="tab active" data-tab="patches" role="tab">Patches</button><button class="tab" data-tab="memory" role="tab">Memory</button><button class="tab" data-tab="policy" role="tab">Policy</button><button class="tab" data-tab="shield" role="tab">Shield</button><button class="tab" data-tab="report" role="tab">Report</button></nav>
+      <div id="panelContent" class="panel-content" role="tabpanel"></div>
+    </aside>
+  </main>
+  <dialog id="traceDialog" class="dialog"><form method="dialog"><button class="close" aria-label="Close">×</button></form><span class="eyebrow">FLIGHT RECORDER / TRACE INSPECTOR</span><h2 id="traceTitle">Trace</h2><div id="traceContent"></div></dialog>
+  <dialog id="architectureDialog" class="dialog architecture"><form method="dialog"><button class="close" aria-label="Close">×</button></form><span class="eyebrow">SYSTEM MAP / LIVE DATA FLOW</span><h2>Architecture</h2><div class="arch-map" id="archMap"></div><p>Events move from adversarial scenario generation through agent execution, judging, repair, flight recording, and shared immune memory.</p></dialog>
+  <dialog id="devDialog" class="dialog"><form method="dialog"><button class="close" aria-label="Close">×</button></form><span class="eyebrow">DIAGNOSTICS / DEVELOPER VIEW</span><h2>Event stream</h2><pre id="devLog"></pre></dialog>
+  <script type="module" src="/js/main.js"></script>
+</body></html>

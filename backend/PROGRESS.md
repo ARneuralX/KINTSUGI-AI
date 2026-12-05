@@ -14,6 +14,7 @@
 
 ## Current phase
 - P10: CI, README, OpenAPI, demo, and backend checks are complete. Docker compose validation is unavailable because the Docker CLI is absent.
+- P11: Frontend event contract, enriched deterministic SIM story, trace hash chains, and the vanilla single-deployment UI are implemented. `make check` includes reducer tests when Node.js is present.
 
 ## Next steps
 - Install Docker Engine/CLI in the build environment and run `docker compose config` plus the container health check.
@@ -28,6 +29,9 @@
 - Restart recovery: passed; persisted `running` run was returned as `interrupted` after app startup.
 - Shield flow: passed; $5,000 refund blocked in enforce mode and logged/allowed in shadow mode.
 - Docker Compose validation: unavailable (`docker: command not found`).
+- Frontend acceptance work: enriched SIM run records 8 training cases per round, 5 held-out cases, adversary events, three accepted patches, one regression-rejected patch, antibodies, vaccination, and verifiable trace steps.
+- Frontend recording: `sample_events.jsonl` contains every streamed event for a 4-round SIM seed 731 run; `frontend/data/sample_events.jsonl` is its replay copy.
+- Frontend tests: `node --test frontend/tests/*.test.mjs` passes (2 tests).
 
 ## NEEDS INSTALL
 - Docker Engine/CLI (required to run the compose configuration and container acceptance check).
@@ -37,4 +41,5 @@
 - Optional-module settings exist, but not every route/module enforces its corresponding flag yet.
 - WebSocket currently replays persisted history and closes; it is not a live subscription.
 - Demo recordings are created on request rather than seeded automatically at startup.
+- The canvas currently uses a compact single-canvas renderer; the layered effects are drawn in sequence rather than in separately composited canvas layers. Browser FPS and cross-browser visual review still require a manual run.
 - Load smoke, Docker health, and invalid-key provider fallback acceptance checks remain unverified.

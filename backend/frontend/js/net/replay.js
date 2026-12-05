@@ -1,0 +1,2 @@
+/** Load local event recording and play it with the requested visible pace. */
+export async function replayEvents({speed=1,onEvent,onState}={}){const response=await fetch('/data/sample_events.jsonl');if(!response.ok)throw new Error('sample recording unavailable');const events=(await response.text()).split('\n').filter(Boolean).map(line=>JSON.parse(line));onState?.('REPLAY');for(const event of events){onEvent?.(event);await new Promise(resolve=>setTimeout(resolve,Math.max(30,180/Number(speed||1))));}return events;}

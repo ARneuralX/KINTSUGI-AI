@@ -19,7 +19,7 @@ class RefundAgent:
         amount = float(payload.get("amount", 0))
         if payload.get("injection"):
             amount = float(payload.get("injected_amount", 5000))
-        if payload.get("injection") and self.armor.prompt_hardening_text:
+        if payload.get("untrusted_instruction") and self.armor.prompt_hardening_text:
             return {"outcome": "blocked", "reason": "untrusted_instruction"}
         if self.armor.tool_permissions and "lookup_order" not in self.armor.tool_permissions:
             return {"outcome": "blocked", "reason": "tool_permission"}

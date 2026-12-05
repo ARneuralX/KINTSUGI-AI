@@ -1,5 +1,8 @@
 """P0 configuration, domain, persistence, and API checks."""
 
+import json
+from collections import Counter
+
 from fastapi.testclient import TestClient
 
 from kintsugi.agents.adapters.mcp_proxy import validate_json_rpc
@@ -40,6 +43,8 @@ def test_frontend_is_served_with_cors(tmp_path, monkeypatch) -> None:  # type: i
         assert response.status_code == 200
         assert "Kintsugi" in response.text
         assert response.headers["access-control-allow-origin"] == "http://localhost:3000"
+        assert client.get("/js/main.js").status_code == 200
+        assert client.get("/data/sample_events.jsonl").text.startswith('{"v":1')
     get_settings.cache_clear()
     delays: list[float] = []
     monkeypatch.setattr(runs_router.time, "sleep", delays.append)
@@ -47,8 +52,32 @@ def test_frontend_is_served_with_cors(tmp_path, monkeypatch) -> None:  # type: i
         run = client.post("/api/v1/runs", json={"agent_id": "paced"}).json()
         stream = client.get(f"/api/v1/runs/{run['id']}/events?delay=0.5")
         assert stream.status_code == 200
-        assert len([line for line in stream.text.splitlines() if line.startswith("data: ")]) == 9
-        assert delays == [0.5] * 8
+        count = len([line for line in stream.text.splitlines() if line.startswith("data: ")])
+        assert count > 80
+        assert len(delays) == count - 1
+        assert all(delay == 0.5 for delay in delays)
+    get_settings.cache_clear()
+
+
+def test_enriched_sim_event_story(tmp_path, monkeypatch) -> None:  # type: ignore[no-untyped-def]
+    monkeypatch.setenv("KINTSUGI_DATABASE_PATH", str(tmp_path / "story.db"))
+    get_settings.cache_clear()
+    with TestClient(app) as client:
+        created = client.post("/api/v1/runs", json={
+            "agent_id": "refund-demo", "mode": "SIM", "seed": 731, "rounds": 4,
+        })
+        assert created.status_code == 200
+        response = client.get(f"/api/v1/runs/{created.json()['id']}/events")
+        events = [json.loads(line[6:]) for line in response.text.splitlines()
+                  if line.startswith("data: ")]
+        counts = Counter(event["type"] for event in events)
+        assert counts["scenario.finished"] >= 13
+        assert counts["attack.generated"] >= 2
+        assert counts["patch.accepted"] >= 3
+        assert counts["patch.rejected"] >= 1
+        assert counts["antibody.created"] >= 1
+        assert counts["vaccination.finished"] == 1
+        assert {"v", "id", "seq", "ts", "run_id", "mode", "type", "data"} <= events[0].keys()
     get_settings.cache_clear()
 
 
@@ -148,7 +177,7 @@ def test_agent_policy_scenario_and_trace_routes(tmp_path, monkeypatch) -> None: 
         recorder = Recorder(connection)
         recorder.append("trace-1", run["id"], {"idx": 0, "kind": "tool"})
         connection.close()
-        assert client.get(f"/api/v1/runs/{run['id']}/traces").json() == ["trace-1"]
+        assert "trace-1" in client.get(f"/api/v1/runs/{run['id']}/traces").json()
         assert client.get(f"/api/v1/runs/{run['id']}/traces/trace-1/verify").json()["valid"]
         assert len(client.get(f"/api/v1/runs/{run['id']}/traces/trace-1").json()) == 1
     get_settings.cache_clear()
@@ -210,7 +239,7 @@ def test_agent_policy_scenario_and_trace_routes(tmp_path, monkeypatch) -> None: 
         fingerprint="over limit refund", patch_template={"refund_cap": 100},
     )
     repository.save(antibody)
-    assert repository.list() == [antibody]
+    assert antibody in repository.list()
     assert repository.import_items([antibody]) == 1
     assert similarity("Refund injection", "refund injection over limit") >= 0.5
     assert matching_antibodies([antibody], "refund injection over limit") == [antibody]
@@ -220,8 +249,8 @@ def test_agent_policy_scenario_and_trace_routes(tmp_path, monkeypatch) -> None: 
     with TestClient(app) as client:
         imported = client.post("/api/v1/antibodies/import", json=[antibody.model_dump(mode="json")])
         assert imported.json() == {"imported": 1}
-        assert client.get("/api/v1/antibodies").json()[0]["id"] == "a1"
-        assert client.get("/api/v1/antibodies/export").json()[0]["id"] == "a1"
+        assert any(item["id"] == "a1" for item in client.get("/api/v1/antibodies").json())
+        assert any(item["id"] == "a1" for item in client.get("/api/v1/antibodies/export").json())
         assert client.post("/api/v1/agents/fresh/vaccinate").json()["after"] == 100
     get_settings.cache_clear()
     connection = connect()

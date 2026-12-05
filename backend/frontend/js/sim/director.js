@@ -1,0 +1,2 @@
+/** Keep visual cues legible when the event stream arrives faster than animation. */
+export class Director{constructor(){this.queue=[];this.running=false;this.speed=1;}enqueue(event,paint){this.queue.push({event,paint});if(!this.running)this.drain();}async drain(){this.running=true;while(this.queue.length){const cue=this.queue.shift();cue.paint(cue.event);await new Promise(r=>setTimeout(r,Math.max(70,220/this.speed)));}this.running=false;}skip(){this.queue.splice(0).forEach(cue=>cue.paint(cue.event));}}
