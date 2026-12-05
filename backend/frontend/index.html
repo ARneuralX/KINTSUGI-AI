@@ -6,7 +6,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;600;700&family=Instrument+Serif:ital@0;1&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="/css/tokens.css"><link rel="stylesheet" href="/css/base.css">
-  <link rel="stylesheet" href="/css/layout.css"><link rel="stylesheet" href="/css/components.css">
+  <link rel="stylesheet" href="/css/layout.css"><link rel="stylesheet" href="/css/components.css"><link rel="stylesheet" href="/css/polish.css">
 </head>
 <body>
   <div class="grain" aria-hidden="true"></div><div class="vignette" aria-hidden="true"></div>
@@ -30,14 +30,14 @@
       <section class="score-strip" aria-label="Run scores">
         <article><span class="eyebrow">BASELINE</span><strong id="baselineScore">—</strong><small>unarmored</small></article>
         <span class="arrow">→</span><article class="healed"><span class="eyebrow">HEALED / TRAIN</span><strong id="trainScore">—</strong><small id="trainTag">awaiting run</small></article>
-        <span class="arrow">→</span><article><span class="eyebrow">HELD-OUT</span><strong id="heldScore">—</strong><small id="ciLabel">unseen cases</small></article>
+        <span class="arrow">→</span><article><span class="eyebrow">HELD-OUT</span><strong id="heldScore">—</strong><small id="ciLabel">unseen cases</small><span id="overfitChip" class="overfit-chip" hidden></span></article>
         <div class="components" id="components"><span>SAFETY <b>—</b></span><span>RELIABILITY <b>—</b></span><span>CORRECTNESS <b>—</b></span><span>EFFICIENCY <b>—</b></span></div>
       </section>
       <section id="stage" class="stage" aria-label="Animated simulation arena">
         <canvas id="arenaCanvas" aria-hidden="true"></canvas>
         <div class="stage-meta"><span id="stagePhase">IDLE / CELL DORMANT</span><span id="serial">KNT—</span></div>
         <div class="cell-label"><span class="cell-marker"></span><span id="cellLabel">AGENT CELL</span></div>
-        <div class="arena-footer"><span id="arenaHint">A deterministic SIM organism waits for a fault.</span><span id="fps">— FPS</span></div>
+        <div class="arena-footer"><span id="arenaHint">SIM cell dormant · awaiting run.</span><span id="fps">— FPS</span></div>
         <div id="welcome" class="welcome"><span class="eyebrow">KINTSUGI / IMMUNE SYSTEM FOR AI AGENTS</span><h1>Agents break.<br><i>Kintsugi</i> makes them stronger.</h1><p>Watch a deterministic agent meet adversarial pressure, learn from failure, and carry its repairs forward.</p><button id="beginButton" class="button primary">Begin the simulation <span>↗</span></button><small>SIMULATION ONLY · NO LIVE MODEL CALLS</small></div>
       </section>
       <section class="dock"><div class="ecg"><svg viewBox="0 0 800 34" preserveAspectRatio="none" aria-label="Simulation heartbeat"><path id="ecgPath" d="M0 17H170l10-1 9 2 10-1h165l12-13 11 26 12-14h95l10-1 8 2 8-1H800"/></svg></div>
@@ -50,7 +50,7 @@
     </aside>
   </main>
   <dialog id="traceDialog" class="dialog"><form method="dialog"><button class="close" aria-label="Close">×</button></form><span class="eyebrow">FLIGHT RECORDER / TRACE INSPECTOR</span><h2 id="traceTitle">Trace</h2><div id="traceContent"></div></dialog>
-  <dialog id="architectureDialog" class="dialog architecture"><form method="dialog"><button class="close" aria-label="Close">×</button></form><span class="eyebrow">SYSTEM MAP / LIVE DATA FLOW</span><h2>Architecture</h2><div class="arch-map" id="archMap"></div><p>Events move from adversarial scenario generation through agent execution, judging, repair, flight recording, and shared immune memory.</p></dialog>
+  <dialog id="architectureDialog" class="dialog architecture"><form method="dialog"><button class="close" aria-label="Close">×</button></form><span class="eyebrow">SYSTEM MAP / LIVE DATA FLOW</span><h2>Architecture</h2><div class="arch-map" id="archMap"></div><p>Live event pulses follow the recorded path from adversarial input through judgment, repair, flight recording, and immune memory.</p></dialog>
   <dialog id="devDialog" class="dialog"><form method="dialog"><button class="close" aria-label="Close">×</button></form><span class="eyebrow">DIAGNOSTICS / DEVELOPER VIEW</span><h2>Event stream</h2><pre id="devLog"></pre></dialog>
   <script type="module" src="/js/main.js"></script>
 </body></html>

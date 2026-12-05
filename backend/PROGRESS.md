@@ -15,6 +15,7 @@
 ## Current phase
 - P10: CI, README, OpenAPI, demo, and backend checks are complete. Docker compose validation is unavailable because the Docker CLI is absent.
 - P11: Frontend event contract, enriched deterministic SIM story, trace hash chains, and the vanilla single-deployment UI are implemented. `make check` includes reducer tests when Node.js is present.
+- P12: Frontend polish pass adds stable ledger rows, incremental score events, live overfit reporting, 1.2-second breach/repair cues, adversary projectiles, and event-driven architecture pulses.
 
 ## Next steps
 - Install Docker Engine/CLI in the build environment and run `docker compose config` plus the container health check.
@@ -32,6 +33,8 @@
 - Frontend acceptance work: enriched SIM run records 8 training cases per round, 5 held-out cases, adversary events, three accepted patches, one regression-rejected patch, antibodies, vaccination, and verifiable trace steps.
 - Frontend recording: `sample_events.jsonl` contains every streamed event for a 4-round SIM seed 731 run; `frontend/data/sample_events.jsonl` is its replay copy.
 - Frontend tests: `node --test frontend/tests/*.test.mjs` passes (2 tests).
+- Frontend polish checks: `make check` passes (24 backend tests, Ruff, strict mypy, 4 Node tests); JavaScript syntax checks pass.
+- Live score stream: 45 `score.updated` events in the four-round sample, including incremental baseline, healed train, and held-out values.
 
 ## NEEDS INSTALL
 - Docker Engine/CLI (required to run the compose configuration and container acceptance check).

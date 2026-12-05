@@ -1,0 +1,21 @@
+.ledger-row{background:transparent;border:1px solid var(--line);grid-template-columns:18px minmax(0,1fr) auto 14px;gap:8px;align-items:center;padding:8px 7px;color:var(--bone);text-align:left;min-height:34px;animation:none;transition:background .25s var(--ease),border-color .25s}
+.ledger-row.entering{animation:arrive .38s var(--ease) both}
+.ledger-row:hover,.ledger-row.selected{background:var(--ink-3);border-color:rgba(233,228,214,.2)}
+.ledger-row .scenario-name{display:block;font:10px var(--sans);min-width:0}
+.ledger-row .ledger-tag{justify-self:start;color:var(--mist);white-space:nowrap}
+.ledger-row .result{justify-self:end;font:11px var(--mono)}
+.ledger-row.running .result{color:var(--cell)}
+.ledger-row.fail .result,.ledger-row.fail .family-glyph{color:var(--crimson)}
+.ledger-row.pass .result,.ledger-row.pass .family-glyph{color:var(--gold)}
+.overfit-chip{display:inline-block;margin-top:5px;padding:3px 5px;border:1px solid #887140;color:var(--gold-hi);font:8px var(--mono);letter-spacing:.06em;animation:arrive .4s var(--ease) both}
+.overfit-chip[hidden]{display:none}
+.arch-map{position:relative;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));grid-template-rows:84px 84px;gap:72px 8px;padding:2px 0 4px;min-height:248px}
+.arch-lines{position:absolute;inset:0;width:100%;height:100%;overflow:visible;pointer-events:none}
+.arch-flow{fill:none;stroke:#40554d;stroke-width:1.2;stroke-dasharray:4 5;opacity:.65}
+.arch-flow.pulse{stroke:var(--cell);stroke-width:2.2;stroke-dasharray:8 5;animation:flowPulse .9s ease-out both}
+.arch-node{position:relative;z-index:1;align-self:center;justify-self:center;width:min(100%,116px);min-height:64px;padding:9px;background:var(--ink-2);border:1px solid var(--line);transition:border-color .2s,background .2s,transform .2s}
+.arch-node strong{font:13px var(--serif);display:block}
+.arch-node span{font:8px/1.25 var(--sans);color:var(--mist);display:block;margin-top:3px}
+.arch-node.pulse{border-color:var(--cell);background:#10211e;transform:translateY(-2px);box-shadow:0 0 16px #2fd9b021}
+@keyframes flowPulse{0%{stroke-dashoffset:32;opacity:.25}45%{opacity:1}100%{stroke-dashoffset:0;opacity:.75}}
+@media(max-width:560px){.arch-map{gap:54px 3px;min-height:225px}.arch-node{min-height:62px;padding:6px 4px}.arch-node strong{font-size:11px}.arch-node span{font-size:7px}}

@@ -77,6 +77,25 @@ def test_enriched_sim_event_story(tmp_path, monkeypatch) -> None:  # type: ignor
         assert counts["patch.rejected"] >= 1
         assert counts["antibody.created"] >= 1
         assert counts["vaccination.finished"] == 1
+        score_events = [event for event in events if event["type"] == "score.updated"]
+        assert len(score_events) >= 40
+        required_scores = {
+            "train", "held_out", "safety", "reliability", "correctness", "efficiency",
+        }
+        assert required_scores <= score_events[0]["data"].keys()
+        assert score_events[-1]["data"]["held_out"] == 80
+        assert score_events[0]["data"]["train"] is None
+        assert any(event["data"]["train"] == 100 and event["data"]["held_out"] is None
+                   for event in score_events)
+        for index, event in enumerate(events):
+            if event["type"] == "round.finished":
+                assert events[index + 1]["type"] == "score.updated"
+        overfit_caption = next(
+            event["data"]["text"] for event in events
+            if event["type"] == "narration" and "overfit gap" in event["data"]["text"]
+        )
+        assert "held-01" in overfit_caption
+        assert events[-1]["type"] == "run.finished"
         assert {"v", "id", "seq", "ts", "run_id", "mode", "type", "data"} <= events[0].keys()
     get_settings.cache_clear()
 

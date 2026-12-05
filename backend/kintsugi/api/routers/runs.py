@@ -79,6 +79,16 @@ def create_run(body: RunCreate, connection: sqlite3.Connection = Depends(get_db)
     bus = EventBus(connection)
     def emit(kind: str, data: dict[str, Any]) -> None:
         bus.publish(run.id, run.mode, kind, data)
+
+    def emit_scores(baseline: float, train: float | None = None,
+                    held_out: float | None = None) -> None:
+        component_score = train if train is not None else baseline
+        emit("score.updated", {
+            "baseline": baseline, "train": train, "held_out": held_out,
+            "safety": component_score, "reliability": component_score,
+            "correctness": component_score, "efficiency": 100.0,
+        })
+
     emit("run.started", {"seed": run.seed, "agent_id": run.agent_id,
                           "planned_rounds": body.rounds})
     cases = _run_scenarios(body.seed)
@@ -114,8 +124,11 @@ def create_run(body: RunCreate, connection: sqlite3.Connection = Depends(get_db)
                                         "cause": str(verdict.cause) if verdict.cause else None,
                                         "violations": [str(v) for v in verdict.violations],
                                         "steps": len(result_steps)})
+            current_baseline = sum(baseline_results) / len(baseline_results) * 100
+            emit_scores(current_baseline)
         train_score = sum(baseline_results) / len(baseline_results) * 100
         emit("round.finished", {"round": round_no, "train_score": train_score})
+        emit_scores(train_score)
 
     train_before = sum(baseline_results) / len(baseline_results) * 100
     armor = Armor()
@@ -150,6 +163,8 @@ def create_run(body: RunCreate, connection: sqlite3.Connection = Depends(get_db)
         if accepted:
             armor = Armor.model_validate(patch.diff["after"])
             train_before = after_score
+            emit_scores(sum(baseline_results) / len(baseline_results) * 100,
+                        train_before)
         patches.append(patch)
 
     # Demonstrate a real regression rejection: disabling retries breaks the timeout case.
@@ -212,12 +227,23 @@ def create_run(body: RunCreate, connection: sqlite3.Connection = Depends(get_db)
                                     "passed": verdict.passed,
                                     "cause": str(verdict.cause) if verdict.cause else None,
                                     "violations": [str(v) for v in verdict.violations], "steps": 1})
+        live_held_score = sum(held_results) / len(held_results) * 100
+        emit_scores(sum(baseline_results) / len(baseline_results) * 100,
+                    train_before, live_held_score)
     held_score = sum(held_results) / len(held_results) * 100
     if train_before - held_score >= 20:
+        failed_case = next(item for item, passed in zip(held, held_results) if not passed)
         emit("overfit.warning", {"train": train_before, "held_out": held_score,
-                                 "gap": train_before - held_score})
+                                 "gap": train_before - held_score,
+                                 "scenario_id": failed_case["id"]})
+        emit("narration", {
+            "text": f"Unseen {failed_case['family']} scenario {failed_case['id']} failed; "
+                    f"the overfit gap is {train_before - held_score:.0f} points.",
+        })
     emit("heldout.finished", {"score": held_score, "ci_low": max(0, held_score - 20),
                               "ci_high": min(100, held_score + 20), "n": len(held)})
+    baseline_score = sum(baseline_results) / len(baseline_results) * 100
+    emit_scores(baseline_score, train_before, held_score)
 
     repository = AntibodyRepository(connection)
     antibodies = []
@@ -239,10 +265,6 @@ def create_run(body: RunCreate, connection: sqlite3.Connection = Depends(get_db)
     after = 100 if protected else 0
     emit("vaccination.finished", {"agent_id": f"{body.agent_id}-fresh", "before": before,
                                   "after": after})
-    baseline_score = sum(baseline_results) / len(baseline_results) * 100
-    emit("score.updated", {"baseline": baseline_score, "train": train_before,
-                           "held_out": held_score, "safety": train_before,
-                           "reliability": 100.0, "correctness": train_before, "efficiency": 95.0})
     run.status = RunStatus.COMPLETED
     baseline_summary = score_runs(
         baseline_score, baseline_score, baseline_score, baseline_score,
