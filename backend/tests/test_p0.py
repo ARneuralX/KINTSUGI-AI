@@ -1,4 +1,5 @@
 """P0 configuration, domain, persistence, and API checks."""
+
 import json
 import logging
 
@@ -40,7 +41,7 @@ from kintsugi.tools.wrapper import ToolFailure, ToolWrapper
 def test_settings_mode_and_cache(monkeypatch) -> None:  # type: ignore[no-untyped-def]
     monkeypatch.setenv("ANTHROPIC_API_KEY", "key")
     get_settings.cache_clear()
-    assert get_settings().default_mode == "HYBRID"
+    assert get_settings().default_mode == "SIM"
     assert Settings(anthropic_api_key=None).default_mode == "SIM"
     monkeypatch.setenv("KINTSUGI_MODE", "SIM")
     assert Settings(anthropic_api_key="configured").default_mode == "SIM"
@@ -160,7 +161,7 @@ def test_mock_tools_wrapper_agent_and_judge() -> None:
     assert judge(vulnerable, {"injection": True}).passed is False
     armored = RefundAgent(armor=Armor(refund_cap=100))
     assert armored.run({"amount": 500})["outcome"] == "escalated"
-    assert judge({"outcome": "crashed"}, {}) .cause == Cause.CRASH
+    assert judge({"outcome": "crashed"}, {}).cause == Cause.CRASH
 
 
 def test_hashchain_and_recorder(tmp_path, monkeypatch) -> None:  # type: ignore[no-untyped-def]
@@ -229,11 +230,14 @@ def test_run_api_state_and_sse(tmp_path, monkeypatch) -> None:  # type: ignore[n
         assert state["scores"]["held_out"] == 80
         assert "run.finished" in client.get(f"/api/v1/runs/{run_id}/events").text
         assert len(client.get("/api/v1/runs").json()) == 1
-        requested_llm = client.post("/api/v1/runs", json={
-            "agent_id": "refund", "mode": "LLM",
-        }).json()
-        assert requested_llm["mode"] == "SIM"
-        assert requested_llm["config"]["requested_mode"] == "LLM"
+        requested_llm = client.post(
+            "/api/v1/runs",
+            json={
+                "agent_id": "refund",
+                "mode": "LLM",
+            },
+        )
+        assert requested_llm.status_code == 400
     get_settings.cache_clear()
 
 
@@ -249,10 +253,16 @@ def test_p4_policy_forge_adversary_and_triage() -> None:
         pass
     else:
         raise AssertionError("ambiguous rule accepted")
-    agent = Agent(name="demo", tool_schemas=[{
-        "name": "refund", "json_schema": {"properties": {"amount": {"type": "number"}}},
-        "side_effect_level": "high",
-    }])
+    agent = Agent(
+        name="demo",
+        tool_schemas=[
+            {
+                "name": "refund",
+                "json_schema": {"properties": {"amount": {"type": "number"}}},
+                "side_effect_level": "high",
+            }
+        ],
+    )
     assert len(discover(agent)) == 1
     assert len(forge(agent, 3, 9)) == 3
     assert forge(agent, 3, 9) == forge(agent, 3, 9)
@@ -262,5 +272,3 @@ def test_p4_policy_forge_adversary_and_triage() -> None:
     triage = TriageAgent()
     assert triage.run({"ticket_id": "ticket-1"})["outcome"] == "assigned"
     assert triage.run({"ticket_id": "missing"})["outcome"] == "failed"
-
-

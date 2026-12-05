@@ -1,5 +1,8 @@
 """Per-run token and call budget accounting."""
+
 from dataclasses import dataclass
+
+from kintsugi.llm.errors import BudgetExceeded
 
 
 @dataclass
@@ -18,3 +21,8 @@ class Budget:
         self.calls += 1
         self.tokens += estimated_tokens
         return True
+
+    def reserve_call(self, estimated_tokens: int) -> None:
+        """Reserve one provider call or raise the explicit budget exception."""
+        if not self.reserve(estimated_tokens):
+            raise BudgetExceeded("per-run LLM call budget exceeded")

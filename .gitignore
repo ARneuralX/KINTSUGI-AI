@@ -5,6 +5,9 @@ backend/.mypy_cache/
 backend/.pytest_cache/
 backend/.ruff_cache/
 backend/.venv/
+.env
+.llm_cache/
+backend/.env
 backend/__pycache__/
 backend/**/__pycache__/
 backend/*.db

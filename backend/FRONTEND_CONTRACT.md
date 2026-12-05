@@ -1,6 +1,10 @@
 # Frontend API and event contract
 
-This contract matches the FastAPI routes and full deterministic recording `sample_events.jsonl` (seed 731, four rounds). Event examples are complete envelopes from that recording, with real IDs and timestamps. SIM data comes from deterministic mock-tool runs, not live LLMs.
+This contract matches the FastAPI routes and deterministic recording `sample_events.jsonl` (seed 731, four rounds). Existing event examples are complete envelopes from that recording, with real IDs and timestamps. SIM data comes from deterministic mock-tool runs, not live LLMs.
+
+### `GET /api/v1/config`
+
+Returns `{"modes_available":["SIM"],"llm":{"configured":false,"provider":null,"model":null}}` when no provider is configured. A configured provider adds `LLM` and `HYBRID` to `modes_available` and reports its provider/model. The response never includes credentials.
 
 ## Create and stream a run
 
@@ -12,13 +16,15 @@ Request JSON:
 {"agent_id":"refund-demo","mode":"SIM","seed":731,"rounds":4}
 ```
 
-`agent_id` is required. `mode` accepts `SIM`, `LLM`, or `HYBRID` (current run execution is SIM; non-SIM requests are labeled with `config.fallback_reason`). `seed` defaults to `0`; `rounds` defaults to `1` and is constrained to 1–20; `flags` defaults to `{}`. The response is the persisted run object with `id`, `mode`, `status`, `config`, and summary.
+`agent_id` is required. `mode` accepts `SIM`, `LLM`, or `HYBRID`; SIM is the default and remains deterministic. LLM requires a configured provider and otherwise returns HTTP 400. HYBRID retains mode `HYBRID` and falls back to SIM per scenario when a provider request or call budget fails. `seed` defaults to `0`; rounds default to 1 for SIM and 2 for LLM/HYBRID, constrained to 1–20; `flags` defaults to `{}`. The response is the persisted run object with `id`, `mode`, `status`, `config`, and summary. Live runs include `config.llm` with `provider`, `model`, `calls`, `cached_calls`, `fallbacks`, `input_tokens`, and `output_tokens`.
 
 ### `GET /api/v1/runs/{run_id}/events?delay=0.5`
 
 Returns `text/event-stream`, one frame per persisted event. `delay` is optional seconds between frames, from 0 to 10, and supports visible animation pacing. Send `Last-Event-ID: <seq>` to resume after a sequence number. SSE frames use `id: <seq>`, `event: <type>`, and `data: <JSON event envelope>`.
 
 Envelope fields: `v`, `id`, `seq`, `ts`, `run_id`, `mode`, `type`, and `data`.
+
+`cost.updated` data contains `provider`, `model`, `calls`, `cached_calls`, `fallbacks`, `input_tokens`, and `output_tokens`. Events belonging to a HYBRID fallback scenario carry `data.fallback: true`; the run and every envelope continue to report `mode: "HYBRID"`. Example cost payload: `{"provider":"anthropic","model":"claude-haiku-5-5","calls":1,"cached_calls":0,"fallbacks":0,"input_tokens":164,"output_tokens":32}`.
 
 ## Other frontend routes
 
@@ -41,6 +47,7 @@ Envelope fields: `v`, `id`, `seq`, `ts`, `run_id`, `mode`, `type`, and `data`.
 | Badge | `GET /api/v1/runs/{run_id}/badge.svg` | SVG response. |
 | Exports | `GET /api/v1/runs/{run_id}/export/armor.json`, `/export/policy.yaml`, `/export/guard.py` | Run artifacts. |
 | Offline replay | `GET /data/sample_events.jsonl` | Static JSONL used when the API is offline. |
+| Recorded LLM replay | `GET /data/llm_sample_events.jsonl` | Created by `scripts/record_llm_run.py` after running with your own provider key. |
 
 FastAPI serves the frontend at `/`; API URLs are relative and share the deployment origin. CORS is controlled by `KINTSUGI_CORS_ORIGINS` for development origins.
 

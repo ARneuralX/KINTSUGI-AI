@@ -12,11 +12,11 @@
   <div class="grain" aria-hidden="true"></div><div class="vignette" aria-hidden="true"></div>
   <header class="topbar">
     <a class="brand" href="/" aria-label="Kintsugi home"><span class="crack">⌁</span>Kintsugi</a>
-    <div class="statusline"><span id="modeBadge" class="mode" title="Deterministic simulation, not a real LLM">SIM · simulated agent</span><span class="dot" id="connectionDot"></span><span id="connectionLabel">STANDBY</span></div>
-    <div class="controls"><label class="seed">SEED <input id="seedInput" value="731" inputmode="numeric" aria-label="Simulation seed"></label>
+    <div class="statusline"><span id="modeBadge" class="mode" title="Deterministic simulation, not a real LLM">SIM · simulated agent</span><span class="dot" id="connectionDot"></span><span id="connectionLabel">STANDBY</span><span id="costChip" class="mode">0 calls · 0 cached · 0 tokens</span></div>
+    <div class="controls"><select id="runMode" aria-label="Run mode"><option value="SIM">SIM</option><option value="LLM" disabled title="Add an API key in backend/.env">LLM</option><option value="HYBRID" disabled title="Add an API key in backend/.env">HYBRID</option></select><label class="seed">SEED <input id="seedInput" value="731" inputmode="numeric" aria-label="Simulation seed"></label>
       <select id="speed" aria-label="Replay speed"><option value="0.5">0.5×</option><option value="1" selected>1×</option><option value="2">2×</option></select>
       <button id="runButton" class="button primary">Run simulation</button><button id="pauseButton" class="button" disabled>Pause</button>
-      <button id="replayButton" class="button quiet">Replay</button><button id="tourButton" class="button quiet">Tour</button>
+      <select id="replaySource" aria-label="Replay recording"><option value="sim">Recorded SIM run</option></select><button id="replayButton" class="button quiet">Replay</button><button id="tourButton" class="button quiet">Tour</button>
       <button id="archButton" class="button quiet">Architecture</button>
     </div>
   </header>

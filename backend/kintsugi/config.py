@@ -1,23 +1,76 @@
 """Application configuration."""
+
 import os
 from functools import lru_cache
+from pathlib import Path
 from typing import Literal
 
 from pydantic import BaseModel, Field
 
 
+def load_env_file(path: Path | None = None) -> None:
+    """Load simple KEY=VALUE settings without overriding the process environment."""
+    env_path = path or Path(__file__).resolve().parents[1] / ".env"
+    try:
+        lines = env_path.read_text(encoding="utf-8").splitlines()
+    except FileNotFoundError:
+        return
+    for line in lines:
+        value = line.strip()
+        if not value or value.startswith("#") or "=" not in value:
+            continue
+        key, item = value.split("=", 1)
+        key, item = key.strip(), item.strip()
+        if not key or key in os.environ:
+            continue
+        if len(item) >= 2 and item[0] == item[-1] and item[0] in {"'", '"'}:
+            item = item[1:-1]
+        os.environ[key] = item
+
+
+def _llm_provider() -> str | None:
+    selected = os.getenv("LLM_PROVIDER", "").strip().lower()
+    if selected in {"anthropic", "openai_compat"}:
+        return selected
+    if os.getenv("ANTHROPIC_API_KEY"):
+        return "anthropic"
+    if os.getenv("LLM_API_KEY") and os.getenv("LLM_BASE_URL"):
+        return "openai_compat"
+    return None
+
+
+def _llm_model() -> str | None:
+    configured = os.getenv("LLM_MODEL")
+    if configured:
+        return configured
+    return "claude-haiku-5-5" if _llm_provider() == "anthropic" else None
+
+
 def _env_bool(name: str, default: bool = True) -> bool:
     """Read a boolean setting from the environment."""
-    return os.getenv(name, str(default).lower()).lower() == "true"
+    return os.getenv(name, str(default).lower()).strip().lower() in {"true", "1", "yes", "on"}
 
 
 class Settings(BaseModel):
     """Environment-backed service settings."""
+
     database_path: str = Field(
         default_factory=lambda: os.getenv("KINTSUGI_DATABASE_PATH", "kintsugi.db")
     )
     api_key: str | None = Field(default_factory=lambda: os.getenv("KINTSUGI_API_KEY"))
     anthropic_api_key: str | None = Field(default_factory=lambda: os.getenv("ANTHROPIC_API_KEY"))
+    llm_provider: Literal["anthropic", "openai_compat"] | None = Field(
+        default_factory=lambda: _llm_provider()  # type: ignore[arg-type]
+    )
+    llm_api_key: str | None = Field(default_factory=lambda: os.getenv("LLM_API_KEY"))
+    llm_base_url: str | None = Field(default_factory=lambda: os.getenv("LLM_BASE_URL"))
+    llm_model: str | None = Field(default_factory=_llm_model)
+    llm_timeout: float = Field(default_factory=lambda: float(os.getenv("LLM_TIMEOUT", "30")))
+    llm_max_calls_per_run: int = Field(
+        default_factory=lambda: int(os.getenv("LLM_MAX_CALLS_PER_RUN", "120"))
+    )
+    llm_cache: bool = Field(default_factory=lambda: _env_bool("LLM_CACHE"))
+    llm_cache_dir: str = Field(default_factory=lambda: os.getenv("LLM_CACHE_DIR", ".llm_cache"))
     requested_mode: Literal["SIM", "LLM", "HYBRID"] | None = Field(
         default_factory=lambda: os.getenv("KINTSUGI_MODE")  # type: ignore[arg-type]
     )
@@ -40,7 +93,15 @@ class Settings(BaseModel):
     def default_mode(self) -> str:
         if self.requested_mode:
             return self.requested_mode
-        return "HYBRID" if self.anthropic_api_key else "SIM"
+        return "SIM"
+
+    @property
+    def llm_configured(self) -> bool:
+        if self.llm_provider == "anthropic":
+            return bool(self.anthropic_api_key and self.llm_model)
+        if self.llm_provider == "openai_compat":
+            return bool(self.llm_api_key and self.llm_base_url and self.llm_model)
+        return False
 
 
 @lru_cache
