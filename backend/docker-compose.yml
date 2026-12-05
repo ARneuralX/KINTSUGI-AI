@@ -1,0 +1,11 @@
+services:
+  backend:
+    build: .
+    ports:
+      - "8000:8000"
+    environment:
+      KINTSUGI_DATABASE_PATH: /data/kintsugi.db
+    volumes:
+      - kintsugi-data:/data
+volumes:
+  kintsugi-data:

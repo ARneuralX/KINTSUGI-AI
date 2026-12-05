@@ -1,0 +1,19 @@
+services:
+  - type: web
+    name: kintsugi
+    runtime: python
+    rootDir: backend
+    buildCommand: pip install .
+    startCommand: uvicorn kintsugi.main:app --host 0.0.0.0 --port $PORT
+    healthCheckPath: /health
+    envVars:
+      - key: KINTSUGI_MODE
+        value: SIM
+      - key: KINTSUGI_DATABASE_PATH
+        value: /var/data/kintsugi.db
+      - key: KINTSUGI_CORS_ORIGINS
+        value: "*"
+    disk:
+      name: kintsugi-data
+      mountPath: /var/data
+      sizeGB: 1
