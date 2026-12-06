@@ -2,6 +2,7 @@
 
 import asyncio
 import json
+import re
 import sqlite3
 import time
 from collections.abc import Iterator
@@ -342,10 +343,27 @@ def _create_live_run(
             "held_out": held,
             "limitations": ["LLM outcomes vary by provider and model."],
         }
-    except (LLMUnavailable, BudgetExceeded):
+    except (LLMUnavailable, BudgetExceeded) as exc:
         run.status = RunStatus.FAILED
-        run.summary = {"error": "LLM provider unavailable or call budget exceeded"}
-        emit("narration", {"text": "The configured model could not complete this run."})
+        message = getattr(exc, "provider_message", str(exc))
+        for secret in (settings.anthropic_api_key, settings.llm_api_key):
+            if secret:
+                message = message.replace(secret, "[REDACTED]")
+        message = re.sub(
+            r"(?i)(sk-[A-Za-z0-9_-]{8,}|(?:api[_-]?key|token)[=: ]+[A-Za-z0-9_-]{8,})",
+            "[REDACTED]",
+            message,
+        )[:300]
+        failure = {
+            "http_status": getattr(exc, "http_status", None),
+            "provider_message": message,
+            "attempts": getattr(exc, "attempts", 0),
+            "elapsed_seconds": round(getattr(exc, "elapsed_seconds", 0.0), 3),
+        }
+        run.config["llm"]["last_error"] = failure
+        run.summary = {"error": failure}
+        emit("run.failed", failure)
+        emit("narration", {"text": f"The configured model could not complete this run: {message}"})
     run.config["llm"].update(client.usage_snapshot())
     _save(connection, run)
     emit("run.finished", {"status": str(run.status)})

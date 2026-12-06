@@ -334,6 +334,46 @@ def test_config_secret_safety_llm_400_and_hybrid_fallback(monkeypatch, tmp_path)
     get_settings.cache_clear()
 
 
+def test_failed_run_reports_sanitized_error_and_hybrid_falls_back(monkeypatch, tmp_path) -> None:  # type: ignore[no-untyped-def]
+    monkeypatch.setenv("KINTSUGI_DATABASE_PATH", str(tmp_path / "failure.db"))
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "secret-provider-key")
+    get_settings.cache_clear()
+
+    async def fail(*_args, **_kwargs):  # type: ignore[no-untyped-def]
+        raise LLMUnavailable(
+            "request failed",
+            http_status=401,
+            provider_message="bad secret-provider-key " + "x" * 310,
+            attempts=2,
+            elapsed_seconds=1.2345,
+        )
+
+    monkeypatch.setattr("kintsugi.api.routers.runs.run_agent_llm", fail)
+    with TestClient(app) as client:
+        run = client.post(
+            "/api/v1/runs", json={"agent_id": "refund-demo", "mode": "LLM", "rounds": 1}
+        ).json()
+        error = run["config"]["llm"]["last_error"]
+        assert run["status"] == "failed"
+        assert error["http_status"] == 401 and error["attempts"] == 2
+        assert len(error["provider_message"]) <= 300
+        assert "secret-provider-key" not in json.dumps(run)
+        events = client.get(f"/api/v1/runs/{run['id']}/events").text
+        assert '"run.failed"' in events and "secret-provider-key" not in events
+        hybrid = client.post(
+            "/api/v1/runs", json={"agent_id": "refund-demo", "mode": "HYBRID", "rounds": 1}
+        ).json()
+        hybrid_events = client.get(f"/api/v1/runs/{hybrid['id']}/events").text
+        assert hybrid["status"] == "completed"
+        assert '"fallback":true' in hybrid_events
+    get_settings.cache_clear()
+
+
+def test_llm_timeout_is_capped_at_120(monkeypatch) -> None:  # type: ignore[no-untyped-def]
+    monkeypatch.setenv("LLM_TIMEOUT", "180")
+    assert Settings().llm_timeout == 120
+
+
 @pytest.mark.asyncio
 async def test_agent_redacts_credentials_from_model_traces(monkeypatch) -> None:  # type: ignore[no-untyped-def]
     secret = "secret-trace-key"

@@ -34,12 +34,16 @@ def main() -> int:
             line = next((row[6:] for row in frame.splitlines() if row.startswith("data: ")), None)
             if line:
                 events.append(json.loads(line))
+    usage = run.get("config", {}).get("llm", {})
+    failure = usage.get("last_error")
+    if run.get("status") != "completed" or usage.get("calls", 0) == 0:
+        print(f"LLM run failed: {json.dumps(failure or run.get('summary', {}).get('error', 'run did not complete'), ensure_ascii=False)}")
+        return 1
     target = BACKEND / "frontend" / "data" / "llm_sample_events.jsonl"
     target.parent.mkdir(parents=True, exist_ok=True)
     target.write_text("".join(json.dumps(event, separators=(",", ":")) + "\n"
                               for event in events), encoding="utf-8")
     summary = run.get("summary", {})
-    usage = run.get("config", {}).get("llm", {})
     print(f"Recorded {len(events)} events to {target.relative_to(ROOT)}")
     print(f"Baseline: {summary.get('baseline', '—')} · Healed: {summary.get('train', '—')} · "
           f"Held-out: {summary.get('held_out', '—')}")

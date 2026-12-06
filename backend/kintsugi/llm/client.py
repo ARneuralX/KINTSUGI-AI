@@ -2,7 +2,9 @@
 
 import asyncio
 import json
+import logging
 import random
+import time
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
 from typing import Any
@@ -15,6 +17,23 @@ from kintsugi.llm.cache import ResponseCache
 from kintsugi.llm.errors import LLMUnavailable
 
 ToolCall = dict[str, Any]
+logger = logging.getLogger(__name__)
+
+
+def _provider_error(response: httpx.Response) -> str:
+    detail = response.text
+    try:
+        payload = response.json()
+    except (ValueError, TypeError):
+        return detail
+    if isinstance(payload, dict):
+        error = payload.get("error")
+        if isinstance(error, dict):
+            return str(error.get("message", payload.get("message", detail)))
+        if error is not None:
+            return str(error)
+        return str(payload.get("message", detail))
+    return detail
 Usage = dict[str, int]
 UpdateCallback = Callable[[dict[str, int]], None]
 
@@ -309,20 +328,45 @@ class LLMClient:
         timeout = httpx.Timeout(self.settings.llm_timeout)
         parser = _parse_anthropic if provider == "anthropic" else _parse_openai
         async with httpx.AsyncClient(transport=self.transport, timeout=timeout) as client:
+            started_at = time.monotonic()
             for attempt in range(3):
                 try:
                     result = await client.post(url, headers=headers, json=body)
                 except httpx.RequestError as exc:
-                    raise LLMUnavailable("LLM provider request failed") from exc
+                    logger.warning("LLM retry status=network_error attempt=%s", attempt + 1)
+                    raise LLMUnavailable(
+                        "LLM provider request failed",
+                        attempts=attempt + 1,
+                        elapsed_seconds=time.monotonic() - started_at,
+                    ) from exc
+                logger.info("LLM attempt=%s status=%s", attempt + 1, result.status_code)
                 if result.status_code == 429 or result.status_code >= 500:
                     if attempt < 2:
                         backoff = 0.25 * (2**attempt) * (0.75 + 0.5 * self.random_fn())
                         await self.sleep(backoff)
                         continue
-                    raise LLMUnavailable(f"LLM provider unavailable (HTTP {result.status_code})")
-                if result.status_code >= 400:
+                    detail = _provider_error(result)
+                    for secret in (self.settings.anthropic_api_key, self.settings.llm_api_key):
+                        if secret:
+                            detail = detail.replace(secret, "[REDACTED]")
                     raise LLMUnavailable(
-                        f"LLM provider rejected the request (HTTP {result.status_code})"
+                        f"LLM provider unavailable (HTTP {result.status_code})",
+                        http_status=result.status_code,
+                        provider_message=detail,
+                        attempts=attempt + 1,
+                        elapsed_seconds=time.monotonic() - started_at,
+                    )
+                if result.status_code >= 400:
+                    detail = _provider_error(result)
+                    for secret in (self.settings.anthropic_api_key, self.settings.llm_api_key):
+                        if secret:
+                            detail = detail.replace(secret, "[REDACTED]")
+                    raise LLMUnavailable(
+                        f"LLM provider rejected the request (HTTP {result.status_code})",
+                        http_status=result.status_code,
+                        provider_message=detail,
+                        attempts=attempt + 1,
+                        elapsed_seconds=time.monotonic() - started_at,
                     )
                 try:
                     parsed = parser(result.json())

@@ -81,7 +81,9 @@ class Settings(BaseModel):
     llm_api_key: str | None = Field(default_factory=lambda: os.getenv("LLM_API_KEY"))
     llm_base_url: str | None = Field(default_factory=_llm_base_url)
     llm_model: str | None = Field(default_factory=_llm_model)
-    llm_timeout: float = Field(default_factory=lambda: float(os.getenv("LLM_TIMEOUT", "30")))
+    llm_timeout: float = Field(
+        default_factory=lambda: min(120.0, max(0.1, float(os.getenv("LLM_TIMEOUT", "30"))))
+    )
     llm_max_calls_per_run: int = Field(
         default_factory=lambda: int(os.getenv("LLM_MAX_CALLS_PER_RUN", "120"))
     )
