@@ -21,3 +21,11 @@ backend/*.db-wal
 .venv/
 __pycache__/
 .env
+
+*.db
+*.db-wal
+*.db-shm
+.llm_cache/
+.venv/
+__pycache__/
+.env
