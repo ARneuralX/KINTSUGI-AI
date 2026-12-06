@@ -219,6 +219,8 @@ def test_patch_verification_and_event_replay(tmp_path, monkeypatch) -> None:  # 
 
 def test_run_api_state_and_sse(tmp_path, monkeypatch) -> None:  # type: ignore[no-untyped-def]
     monkeypatch.setenv("KINTSUGI_DATABASE_PATH", str(tmp_path / "runs.db"))
+    for key in ("ANTHROPIC_API_KEY", "LLM_API_KEY", "LLM_BASE_URL", "LLM_PROVIDER", "LLM_MODEL"):
+        monkeypatch.setenv(key, "")
     get_settings.cache_clear()
     with TestClient(app) as client:
         created = client.post("/api/v1/runs", json={"agent_id": "refund", "seed": 5})
@@ -229,6 +231,18 @@ def test_run_api_state_and_sse(tmp_path, monkeypatch) -> None:  # type: ignore[n
         assert state["scores"]["baseline"]["resilience"] <= 60
         assert state["scores"]["held_out"] == 80
         assert "run.finished" in client.get(f"/api/v1/runs/{run_id}/events").text
+        events = [
+            json.loads(line.removeprefix("data: "))
+            for line in client.get(f"/api/v1/runs/{run_id}/events").text.splitlines()
+            if line.startswith("data: ")
+        ]
+        finished = [event for event in events if event["type"] == "scenario.finished"]
+        assert finished
+        for event in finished:
+            trace_id = event["data"]["trace_id"]
+            trace = client.get(f"/api/v1/runs/{run_id}/traces/{trace_id}")
+            assert trace.status_code == 200
+            assert len(trace.json()) == event["data"]["steps"]
         assert len(client.get("/api/v1/runs").json()) == 1
         requested_llm = client.post(
             "/api/v1/runs",

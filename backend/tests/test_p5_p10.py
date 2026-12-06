@@ -164,6 +164,8 @@ def test_reports_exports_stats_and_demo_api(tmp_path, monkeypatch) -> None:  # t
 
 def test_agent_policy_scenario_and_trace_routes(tmp_path, monkeypatch) -> None:  # type: ignore[no-untyped-def]
     monkeypatch.setenv("KINTSUGI_DATABASE_PATH", str(tmp_path / "core-api.db"))
+    for key in ("ANTHROPIC_API_KEY", "LLM_API_KEY", "LLM_BASE_URL", "LLM_PROVIDER", "LLM_MODEL"):
+        monkeypatch.setenv(key, "")
     get_settings.cache_clear()
     with TestClient(app) as client:
         agent = {

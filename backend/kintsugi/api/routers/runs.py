@@ -213,6 +213,7 @@ def _create_live_run(
                     emit("step.recorded", data)
                 done = {
                     "scenario_id": sid,
+                    "trace_id": trace_id,
                     "split": "train",
                     "family": scenario["family"],
                     "outcome": result.get("outcome", "completed"),
@@ -304,6 +305,7 @@ def _create_live_run(
         held_verdict = judge(held_result, held_case["payload"])
         held_done = {
             "scenario_id": held_case["id"],
+            "trace_id": trace_id,
             "split": "held",
             "family": held_case["family"],
             "outcome": held_result.get("outcome"),
@@ -454,6 +456,7 @@ def create_run(body: RunCreate, connection: sqlite3.Connection = Depends(get_db)
                 "scenario.finished",
                 {
                     "scenario_id": sid,
+                    "trace_id": trace_id,
                     "split": "train",
                     "family": family,
                     "outcome": result["outcome"],
@@ -646,6 +649,7 @@ def create_run(body: RunCreate, connection: sqlite3.Connection = Depends(get_db)
             "scenario.finished",
             {
                 "scenario_id": item["id"],
+                "trace_id": trace_id,
                 "split": "held",
                 "family": item["family"],
                 "outcome": outcome["outcome"],

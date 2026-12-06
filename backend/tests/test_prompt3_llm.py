@@ -295,6 +295,7 @@ async def test_llm_agent_uses_hardening_tools_and_sanitizer() -> None:
 
 def test_config_secret_safety_llm_400_and_hybrid_fallback(monkeypatch, tmp_path) -> None:  # type: ignore[no-untyped-def]
     monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)
+    monkeypatch.setenv("LLM_MODEL", "")
     monkeypatch.setenv("LLM_PROVIDER", "")
     monkeypatch.setenv("LLM_API_KEY", "")
     monkeypatch.setenv("LLM_BASE_URL", "")
