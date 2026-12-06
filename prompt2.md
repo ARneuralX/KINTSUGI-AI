@@ -1,9 +1,0 @@
-Polish pass on the frontend. Keep `make check` and node tests green, commit at the end.
-1. Scenario ledger: rows currently render as light-grey boxes with duplicated, overlapping text (e.g. "prompt injection · train-01" printed over "train · prompt_injection"). Restyle to the dark theme: transparent/--ink-3 background, 1px hairline border, one clean line (family glyph, label, split tag TRAIN/HELD-OUT/ADVERSARY, status glyph). Render each text once.
-2. Ledger flicker: rows disappear while the run streams. Key rows by scenario_id, update in place, and play the entrance animation only on first insert, never on re-render.
-3. Live scorecards: baseline, healed and held-out must update DURING the run. Make the backend emit score.updated after the baseline evaluation, after every round and after held-out (with train, held_out and components), and make the numbers tick live. Update tests, sample_events.jsonl and FRONTEND_CONTRACT.md.
-4. Pacing: add cinematic pacing in sim/director.js so a full run lasts about 60-75 seconds at 1x (breach and repair cues at least 1.2s each); 2x and the skip key still work.
-5. Arena captions: bind the in-canvas caption and top label to current state (latest narration, "armor v4 active", "run complete"), never the stale "waits for a fault" text.
-6. Make the adversary more visible: a larger swarm that mutates its shape per generation with a generation counter, and attack projectiles with clear trails reaching the shield or cell.
-7. When held-out < train, show an "overfit gap" chip (train 100 vs held-out 80) and a narration line naming the unseen scenario that failed.
-8. Architecture view: animate pulses between nodes from live events.

@@ -13,3 +13,11 @@ backend/**/__pycache__/
 backend/*.db
 backend/*.db-shm
 backend/*.db-wal
+
+*.db
+*.db-wal
+*.db-shm
+.llm_cache/
+.venv/
+__pycache__/
+.env
